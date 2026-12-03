@@ -1,5 +1,5 @@
 
-import { apiRequest, refreshCsrfToken } from "./api";
+import { apiRequest, ApiError, refreshCsrfToken } from "./api";
 
 export async function registerUser(name, email, password) {
     return apiRequest("/auth/register", {
@@ -31,7 +31,8 @@ export async function getCurrentUser() {
 }
 
 export async function logoutUser() {
-    // The backend currently exposes no logout route. Clearing local UI state
-    // is still useful, while the session cookie expires server-side.
-    return null;
+    throw new ApiError(
+        "Sign out is unavailable because the server does not expose a logout endpoint. Your session is still active.",
+        null
+    );
 }

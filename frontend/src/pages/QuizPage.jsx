@@ -18,6 +18,7 @@ function QuizPage() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const requestId = useRef(0);
+  const submissionInProgress = useRef(false);
   const countdownTimeout = useRef(null);
   const nextQuestionPending = useRef(false);
   const pendingQuestionRef = useRef(null);
@@ -53,9 +54,12 @@ function QuizPage() {
       }
     } catch (err) {
       if (currentRequest !== requestId.current) return;
-      console.error("Failed to load question:", err);
-      setError("Unable to load a question. Please try again.");
+      setError(err.message || "Unable to load a question. Please try again.");
       setStatus("error");
+    } finally {
+      if (!initial && currentRequest === requestId.current) {
+        nextQuestionPending.current = false;
+      }
     }
   }, []);
 
@@ -83,7 +87,14 @@ function QuizPage() {
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (!question || submitting || result || status !== "playing") return;
+    if (
+      !question ||
+      submissionInProgress.current ||
+      submitting ||
+      result ||
+      status !== "playing"
+    )
+      return;
 
     const numericAnswer = Number(answer);
     if (answer.trim() === "" || !Number.isFinite(numericAnswer) || !Number.isInteger(numericAnswer)) {
@@ -91,6 +102,7 @@ function QuizPage() {
       return;
     }
 
+    submissionInProgress.current = true;
     setSubmitting(true);
     setStatus("submitting");
     setError("");
@@ -100,10 +112,10 @@ function QuizPage() {
       setResult(response);
       setStatus(response.correct ? "correct" : "incorrect");
     } catch (err) {
-      console.error("Failed to submit answer:", err);
-      setError("Unable to submit your answer. Please try again.");
+      setError(err.message || "Unable to submit your answer. Please try again.");
       setStatus("playing");
     } finally {
+      submissionInProgress.current = false;
       setSubmitting(false);
     }
   }
@@ -112,9 +124,6 @@ function QuizPage() {
     if (status === "loading" || submitting || nextQuestionPending.current) return;
     nextQuestionPending.current = true;
     void fetchQuestion();
-    window.setTimeout(() => {
-      nextQuestionPending.current = false;
-    }, 350);
   }
 
   const handlePeelComplete = useCallback(() => {
@@ -127,6 +136,8 @@ function QuizPage() {
   }, []);
 
   const handlePeelError = useCallback(() => {
+    requestId.current += 1;
+    nextQuestionPending.current = false;
     setError("Unable to load the banana transition. Please try again.");
     setStatus("error");
   }, []);
@@ -222,6 +233,14 @@ function BananaPeelLoader({ onComplete, onError }) {
     return () => window.clearTimeout(completionTimer);
   }, [onComplete]);
 
+  useEffect(() => () => {
+    const player = playerRef.current;
+    const listeners = listenersRef.current;
+    if (!player || !listeners) return;
+    player.removeEventListener("complete", listeners.handleComplete);
+    player.removeEventListener("loadError", listeners.handleError);
+  }, []);
+
   function handlePlayer(player) {
     if (playerRef.current && listenersRef.current) {
       playerRef.current.removeEventListener("complete", listenersRef.current.handleComplete);
@@ -237,7 +256,11 @@ function BananaPeelLoader({ onComplete, onError }) {
       completedRef.current = true;
       onComplete();
     };
-    const handleError = () => onError();
+    const handleError = () => {
+      if (completedRef.current) return;
+      completedRef.current = true;
+      onError();
+    };
 
     player.addEventListener("complete", handleComplete);
     player.addEventListener("loadError", handleError);

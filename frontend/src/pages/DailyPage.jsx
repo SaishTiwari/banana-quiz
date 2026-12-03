@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, CheckCircle2, ChevronRight, Flame, XCircle } from "lucide-react";
 import { Link } from "react-router-dom";
+import { apiRequest } from "../services/api";
 
 function formatStreak(days) {
   return `${days} ${days === 1 ? "day" : "days"}`;
@@ -15,27 +16,37 @@ export default function DailyPage() {
   const [error, setError] = useState("");
   const [timeRemaining, setTimeRemaining] = useState("00:00:00");
   const [celebrationKey, setCelebrationKey] = useState(0);
-  const refreshingAtReset = useRef(false);
+  const requestId = useRef(0);
+  const submissionInProgress = useRef(false);
+  const refreshedDate = useRef(null);
 
-  async function loadDaily() {
+  const loadDaily = useCallback(async () => {
+    const currentRequest = ++requestId.current;
     try {
       setError("");
-      const response = await fetch("/api/daily/today", { credentials: "include" });
-      if (!response.ok) throw new Error("Failed to load Daily Banana.");
-      setDaily(await response.json());
+      const response = await apiRequest("/daily/today");
+      if (currentRequest !== requestId.current) return;
+      setDaily(response);
       setResult(null);
       setAnswer("");
     } catch (err) {
-      setError(err.message);
+      if (currentRequest === requestId.current) {
+        setError(err.message || "Failed to load Daily Banana.");
+      }
     } finally {
-      setLoading(false);
+      if (currentRequest === requestId.current) {
+        setLoading(false);
+      }
     }
-  }
+  }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => void loadDaily(), 0);
-    return () => clearTimeout(timer);
-  }, []);
+    const timer = window.setTimeout(() => void loadDaily(), 0);
+    return () => {
+      window.clearTimeout(timer);
+      requestId.current += 1;
+    };
+  }, [loadDaily]);
 
   useEffect(() => {
     if (!daily?.date) return undefined;
@@ -50,22 +61,20 @@ export default function DailyPage() {
       const pad = (number) => String(number).padStart(2, "0");
 
       setTimeRemaining(`${pad(hours)}:${pad(minutes)}:${pad(seconds)}`);
-      if (difference === 0 && !refreshingAtReset.current) {
-        refreshingAtReset.current = true;
-        void loadDaily().finally(() => {
-          refreshingAtReset.current = false;
-        });
+      if (difference === 0 && refreshedDate.current !== daily.date) {
+        refreshedDate.current = daily.date;
+        void loadDaily();
       }
     }
 
     updateCountdown();
-    const interval = setInterval(updateCountdown, 1000);
-    return () => clearInterval(interval);
-  }, [daily?.date]);
+    const interval = window.setInterval(updateCountdown, 1000);
+    return () => window.clearInterval(interval);
+  }, [daily, loadDaily]);
 
   async function submitAnswer(event) {
     event.preventDefault();
-    if (submitting || !daily) return;
+    if (submissionInProgress.current || submitting || !daily) return;
 
     const question = daily.questions.find((item) => !item.answered);
     if (!question) return;
@@ -77,29 +86,20 @@ export default function DailyPage() {
     }
 
     try {
+      submissionInProgress.current = true;
       setSubmitting(true);
       setError("");
-      const csrfResponse = await fetch("/api/auth/csrf", { credentials: "include" });
-      if (!csrfResponse.ok) throw new Error("Unable to retrieve security token.");
-      const csrf = await csrfResponse.json();
-      const response = await fetch("/api/daily/answer", {
+      const data = await apiRequest("/daily/answer", {
         method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json", [csrf.headerName]: csrf.token },
         body: JSON.stringify({ questionId: question.questionId, answer: submittedAnswer }),
       });
-
-      if (!response.ok) {
-        throw new Error(response.status === 409 ? "You have already answered this question." : "Unable to submit answer.");
-      }
-
-      const data = await response.json();
       if (data.completed) setCelebrationKey((previous) => previous + 1);
       await loadDaily();
       setResult(data);
     } catch (err) {
       setError(err.message);
     } finally {
+      submissionInProgress.current = false;
       setSubmitting(false);
     }
   }
