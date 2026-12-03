@@ -10,7 +10,7 @@ import org.springframework.web.client.RestClient;
 public class BananaApiService {
 
     private static final String BANANA_API_URL =
-            "https://marcconrad.com/uob/banana/api.php";
+            "https://marcconrad.com/uob/banana/api.php";   //Define the external API URL
 
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
@@ -20,14 +20,14 @@ public class BananaApiService {
         this.objectMapper = new ObjectMapper();
     }
 
-    public BananaQuestion getQuestion() {
+    public BananaQuestion getQuestion() {  //Send an HTTP GET request
         try {
             String response = restClient.get()
                     .uri(BANANA_API_URL)
                     .retrieve()
                     .body(String.class);
 
-            return objectMapper.readValue(response, BananaQuestion.class);
+            return objectMapper.readValue(response, BananaQuestion.class); //  Convert JSON into a Java object
 
         } catch (Exception e) {
             throw new IllegalStateException(

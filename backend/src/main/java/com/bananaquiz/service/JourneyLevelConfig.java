@@ -10,6 +10,11 @@ public record JourneyLevelConfig(
 
     private static final int MAX_LEVEL = 10;
 
+    private static final int[] TIME_LIMITS = {
+            30, 45, 60, 60, 60,
+            75, 90, 105, 120, 120
+    };
+
     public static JourneyLevelConfig forLevel(int level) {
 
         if (level < 1 || level > MAX_LEVEL) {
@@ -18,9 +23,9 @@ public record JourneyLevelConfig(
             );
         }
 
-        int requiredAnswers = (level * (level + 1)) / 6 + 1;
+        int requiredAnswers = level;
 
-        int timeLimit = 15 + ((level - 1) / 2) * 5;
+        int timeLimit = TIME_LIMITS[level - 1];
 
         int xpReward = level * 50;
 
