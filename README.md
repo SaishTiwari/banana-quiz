@@ -1,4 +1,4 @@
-# 🍌 Banana Quiz
+#  Banana Quiz
 
 A full-stack educational puzzle game that challenges players to solve image-based number and logic puzzles. Built as a university enterprise software project, Banana Quiz combines interactive gameplay with authenticated user accounts, persistent progress, and an external puzzle API.
 
@@ -60,14 +60,5 @@ Open [http://localhost:5173](http://localhost:5173). Vite forwards API requests 
 
 GitHub Actions builds the React app, runs the existing Spring Boot tests with a temporary PostgreSQL database, and validates the production Docker image. On a successful push to `deploy-render-neon`, it deploys the exact tested commit to Render. Production database credentials and the deploy hook are stored outside the repository.
 
-## Current limitations
 
-- Server-side sign-out is not yet integrated into the frontend.
-- The Journey preview mirrors backend level settings locally; these can drift if the settings change.
-- The frontend has a build and lint command but no automated test runner yet.
 
-Built by [Saish Tiwari](https://github.com/SaishTiwari) as part of Software for Enterprise coursework.
-
-## AI assistance disclosure
-
-GitHub Copilot was used to generate and substantially modify portions of this frontend, including shared API/auth handling, game event handling, responsive navigation and layouts, and documentation. The API client and game-page refactors include source comments identifying AI assistance. ChatGPT assisted with deployment, CI/CD, and the consolidated README. The student remains responsible for reviewing and understanding the implementation, validating it against the running backend, and disclosing AI use in accordance with university policy.
