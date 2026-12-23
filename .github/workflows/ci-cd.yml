@@ -1,0 +1,98 @@
+name: Banana Quiz CI/CD
+
+on:
+  push:
+    branches: [main, deploy-render-neon]
+  pull_request:
+    branches: [main, deploy-render-neon]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: banana-quiz-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: React build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+
+  backend:
+    name: Spring Boot tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: banana_quiz
+          POSTGRES_USER: banana_ci
+          POSTGRES_PASSWORD: banana_ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U banana_ci -d banana_quiz"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DB_USERNAME: banana_ci
+      DB_PASSWORD: banana_ci_test
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/banana_quiz
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - run: ./mvnw -B -ntp verify
+
+  docker:
+    name: Verify production Docker image
+    needs: [frontend, backend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: docker build --tag banana-quiz:${{ github.sha }} .
+
+  deploy:
+    name: Deploy tested commit to Render
+    needs: [frontend, backend, docker]
+    if: github.ref == 'refs/heads/deploy-render-neon' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger Render deploy
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          test -n "$RENDER_DEPLOY_HOOK_URL" || { echo "Render deploy hook not configured"; exit 1; }
+          curl --fail-with-body --silent --show-error --max-time 30 \
+            --request POST "${RENDER_DEPLOY_HOOK_URL}&ref=${GITHUB_SHA}"
