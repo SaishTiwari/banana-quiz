@@ -67,3 +67,7 @@ GitHub Actions builds the React app, runs the existing Spring Boot tests with a 
 - The frontend has a build and lint command but no automated test runner yet.
 
 Built by [Saish Tiwari](https://github.com/SaishTiwari) as part of Software for Enterprise coursework.
+
+## AI assistance disclosure
+
+GitHub Copilot was used to generate and substantially modify portions of this frontend, including shared API/auth handling, game event handling, responsive navigation and layouts, and documentation. The API client and game-page refactors include source comments identifying AI assistance. ChatGPT assisted with deployment, CI/CD, and the consolidated README. The student remains responsible for reviewing and understanding the implementation, validating it against the running backend, and disclosing AI use in accordance with university policy.
